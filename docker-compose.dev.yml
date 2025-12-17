@@ -1,0 +1,53 @@
+version: '3.8'
+
+# This file overrides docker-compose.yml for local development
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  api:
+    # Use npm run start:dev for hot reload
+    command: npm run start:dev
+    environment:
+      NODE_ENV: development
+      DEBUG: 'workflow:*'
+    volumes:
+      - ./apps/api/src:/app/src
+      - ./apps/api/package.json:/app/package.json
+      - /app/node_modules  # Prevent host node_modules from being mounted
+
+  frontend:
+    # Use ng serve for hot reload
+    command: npm start
+    environment:
+      ANGULAR_ENV: development
+    volumes:
+      - ./apps/frontend/src:/app/src
+      - ./apps/frontend/angular.json:/app/angular.json
+      - ./apps/frontend/tsconfig.json:/app/tsconfig.json
+      - /app/node_modules  # Prevent host node_modules from being mounted
+
+  # Optional: Add DynamoDB Admin UI for easier development
+  dynamodb-admin:
+    image: aaronshaf/dynamodb-admin:latest
+    container_name: workflow-dynamodb-admin
+    ports:
+      - '8001:8001'
+    environment:
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+    depends_on:
+      - dynamodb
+    networks:
+      - workflow-network
+
+  # Optional: Add Redis Commander for easier Redis inspection
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: workflow-redis-commander
+    ports:
+      - '8002:8081'
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    depends_on:
+      - redis
+    networks:
+      - workflow-network

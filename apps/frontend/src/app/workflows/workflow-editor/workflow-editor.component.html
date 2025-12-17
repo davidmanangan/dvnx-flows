@@ -1,0 +1,256 @@
+<div class="workflow-editor-container">
+  <!-- Toolbar -->
+  <div class="editor-toolbar">
+    <div class="toolbar-left">
+      <button class="btn btn-ghost" (click)="goBack()">← Back</button>
+      <div class="workflow-title-section">
+        <h2>{{ workflow?.name || 'Untitled Workflow' }}</h2>
+        <span class="status-badge" [ngClass]="'status-' + (workflow?.status || 'draft')">
+          {{ workflow?.status || 'draft' }}
+        </span>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <button class="btn btn-secondary" (click)="saveWorkflow()" [disabled]="isSaving">
+        {{ isSaving ? 'Saving...' : 'Save' }}
+      </button>
+      <button class="btn btn-secondary" (click)="validateWorkflow()">Validate</button>
+      <button class="btn btn-primary" (click)="publishWorkflow()" [disabled]="!workflow || workflow.status === 'published'">
+        Publish
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Editor Area -->
+  <div class="editor-content">
+    <!-- Left Sidebar: Steps List -->
+    <div class="steps-sidebar">
+      <div class="sidebar-header">
+        <h3>Steps</h3>
+        <button class="btn btn-sm btn-primary" (click)="showAddStepForm = true; selectedStepIndex = null">
+          + Add Step
+        </button>
+      </div>
+
+      <div class="steps-list">
+        <div class="no-steps" *ngIf="steps.length === 0 && !showAddStepForm">
+          <p>No steps yet. Add a step to get started.</p>
+        </div>
+
+        <div class="step-item-card" *ngFor="let step of steps; let i = index"
+          [class.selected]="selectedStepIndex === i">
+          <div class="step-number">{{ i + 1 }}</div>
+          <div class="step-content">
+            <div class="step-item-header" (click)="selectStep(i)">
+              <div class="step-item-info">
+                <span class="step-icon">{{ getStepIcon(step.type) }}</span>
+                <div class="step-details">
+                  <strong>{{ step.name }}</strong>
+                  <small>{{ getStepTypeName(step.type) }}</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="step-item-description">
+              <small>{{ getStepDescription(step) }}</small>
+            </div>
+
+            <div class="step-item-actions" *ngIf="selectedStepIndex === i">
+              <button class="btn btn-sm btn-danger" (click)="deleteStep(i); $event.stopPropagation()">Delete</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Panel: Form-based Editor -->
+    <div class="editor-main">
+      <div class="main-content">
+        <!-- Add/Edit Step Form -->
+        <div class="step-form-section" *ngIf="showAddStepForm || selectedStepIndex !== null">
+          <div class="form-header">
+            <h4>{{ selectedStepIndex !== null ? 'Edit Step' : 'Add New Step' }}</h4>
+            <button class="close-btn" (click)="cancelEdit()">×</button>
+          </div>
+
+          <form [formGroup]="stepForm" class="step-form">
+          <!-- Step Name -->
+          <div class="form-group">
+            <label>Step Name</label>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="e.g., Fetch Data from Apify"
+              formControlName="name"
+            />
+          </div>
+
+          <!-- Step Type -->
+          <div class="form-group">
+            <label>Step Type</label>
+            <select
+              class="form-control"
+              formControlName="type"
+              (change)="onStepTypeChange(stepForm.get('type')?.value)"
+            >
+              <option value="http">HTTP Request</option>
+              <option value="data-transform">Data Transform</option>
+              <option value="loop">Loop</option>
+              <option value="conditional">Conditional</option>
+            </select>
+          </div>
+
+          <!-- Step Configuration (Dynamic) -->
+          <div formGroupName="config" class="config-section">
+            <!-- HTTP Config -->
+            <ng-container *ngIf="stepForm.get('type')?.value === 'http'">
+              <div class="form-group">
+                <label>Method</label>
+                <select class="form-control" formControlName="method">
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                  <option value="DELETE">DELETE</option>
+                  <option value="PATCH">PATCH</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>URL *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="https://api.example.com/endpoint"
+                  formControlName="url"
+                />
+              </div>
+
+              <div class="form-group">
+                <label>Timeout (seconds)</label>
+                <input
+                  type="number"
+                  class="form-control"
+                  placeholder="30"
+                  formControlName="timeout"
+                />
+              </div>
+
+              <div class="form-group">
+                <label>Headers (JSON)</label>
+                <textarea
+                  class="form-control"
+                  placeholder='{"Content-Type": "application/json"}'
+                  formControlName="headersJson"
+                  rows="3"
+                ></textarea>
+              </div>
+
+              <div class="form-group">
+                <label>Body (JSON)</label>
+                <textarea
+                  class="form-control"
+                  placeholder='{}'
+                  formControlName="bodyJson"
+                  rows="3"
+                ></textarea>
+              </div>
+
+              <div class="form-group checkbox">
+                <label>
+                  <input type="checkbox" formControlName="retryOnFailure" />
+                  Retry on Failure
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label>Apify Actor ID (optional)</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="e.g., apify/web-scraper"
+                  formControlName="apifyActorId"
+                />
+              </div>
+            </ng-container>
+
+            <!-- Data Transform Config -->
+            <ng-container *ngIf="stepForm.get('type')?.value === 'data-transform'">
+              <div class="form-group">
+                <label>Mapping (JSON) *</label>
+                <textarea
+                  class="form-control"
+                  placeholder='{"output": "$.input"}'
+                  formControlName="mappingJson"
+                  rows="5"
+                ></textarea>
+              </div>
+            </ng-container>
+
+            <!-- Loop Config -->
+            <ng-container *ngIf="stepForm.get('type')?.value === 'loop'">
+              <div class="form-group">
+                <label>Collection Path *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="$.items"
+                  formControlName="collectionPath"
+                />
+              </div>
+
+              <div class="form-group">
+                <label>Iterator Variable *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="item"
+                  formControlName="iteratorVariable"
+                />
+              </div>
+            </ng-container>
+
+            <!-- Conditional Config -->
+            <ng-container *ngIf="stepForm.get('type')?.value === 'conditional'">
+              <div class="form-group">
+                <label>Condition *</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  placeholder="$.status === 'success'"
+                  formControlName="condition"
+                />
+              </div>
+            </ng-container>
+          </div>
+
+          <!-- Form Actions -->
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="selectedStepIndex !== null ? updateStep() : addStep()"
+            >
+              {{ selectedStepIndex !== null ? 'Update Step' : 'Add Step' }}
+            </button>
+            <button type="button" class="btn btn-secondary" (click)="cancelEdit()">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-form" *ngIf="!showAddStepForm && selectedStepIndex === null">
+        <div class="empty-icon">📋</div>
+        <h3>No Step Selected</h3>
+        <p>Select a step from the left sidebar to edit it, or click "+ Add Step" to create a new one.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Status Bar -->
+  <div class="editor-status">
+    <span>Steps: {{ steps.length }} | Last saved: {{ lastSavedTime | date: 'short' }}</span>
+  </div>
+</div>
+

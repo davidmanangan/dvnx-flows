@@ -1,0 +1,88 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Production builds
+dist/
+build/
+*.min.js
+*.min.css
+
+# Environment files (keep examples)
+.env
+.env.local
+.env.*.local
+
+# IDE and editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# Angular
+.angular/
+angular.json.bak
+
+# NestJS
+.nestjs-dist/
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Coverage
+coverage/
+.nyc_output/
+
+# Redis
+dump.rdb
+appendonly.aof
+
+# DynamoDB
+.dynamodb/
+
+# SSL certificates (for development only)
+!ssl/
+ssl/*.pem
+ssl/*.key
+ssl/*.csr
+ssl/*.p7b
+
+# Backup files
+*.backup
+*.bak
+
+# Git
+.git/
+.gitkeep
+
+# Package lock files (if using monorepo)
+# package-lock.json
+# yarn.lock
+
+# Misc
+.cache/
+.env.*.local
+.env.local
+CREDENTIALS.json
+SECRETS.json
