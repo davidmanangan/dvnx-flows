@@ -8,6 +8,15 @@ interface WorkflowStep {
   type: 'http' | 'data-transform' | 'loop' | 'conditional';
   name: string;
   config: any;
+  successActions?: StepAction[];
+  failureActions?: StepAction[];
+}
+
+interface StepAction {
+  actionId: string;
+  actionType: 'retry' | 'pagination' | 'continue' | 'stop' | 'webhook';
+  config: any;
+  description?: string;
 }
 
 @Component({
@@ -24,7 +33,12 @@ export class WorkflowEditorComponent implements OnInit {
 
   stepForm: FormGroup;
   stepTypes = ['http', 'data-transform', 'loop', 'conditional'];
+  actionTypes = ['retry', 'pagination', 'continue', 'stop', 'webhook'];
   showAddStepForm = false;
+  showSuccessActionsForm = false;
+  showFailureActionsForm = false;
+  editingActionIndex: number | null = null;
+  editingActionType: 'success' | 'failure' | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -70,6 +84,8 @@ export class WorkflowEditorComponent implements OnInit {
         type: step.type || 'http',
         name: step.name || 'New Step',
         config: step.config || {},
+        successActions: step.successActions || step.config?.successActions || [],
+        failureActions: step.failureActions || step.config?.failureActions || [],
       }));
     }
   }
@@ -96,19 +112,27 @@ export class WorkflowEditorComponent implements OnInit {
           timeout: [30, Validators.required],
           retryOnFailure: [false],
           apifyActorId: [''],
+          successActions: [[]],
+          failureActions: [[]],
         });
       case 'data-transform':
         return this.fb.group({
           mappingJson: ['{}', Validators.required],
+          successActions: [[]],
+          failureActions: [[]],
         });
       case 'loop':
         return this.fb.group({
           collectionPath: ['$.items', Validators.required],
           iteratorVariable: ['item', Validators.required],
+          successActions: [[]],
+          failureActions: [[]],
         });
       case 'conditional':
         return this.fb.group({
           condition: ['', Validators.required],
+          successActions: [[]],
+          failureActions: [[]],
         });
       default:
         return this.fb.group({});
@@ -126,7 +150,13 @@ export class WorkflowEditorComponent implements OnInit {
       stepId: `step-${Date.now()}`,
       type: formValue.type,
       name: formValue.name,
-      config: formValue.config,
+      config: {
+        ...formValue.config,
+        successActions: formValue.config.successActions || [],
+        failureActions: formValue.config.failureActions || [],
+      },
+      successActions: formValue.config.successActions || [],
+      failureActions: formValue.config.failureActions || [],
     };
 
     this.steps.push(newStep);
@@ -138,11 +168,22 @@ export class WorkflowEditorComponent implements OnInit {
   selectStep(index: number): void {
     this.selectedStepIndex = index;
     const step = this.steps[index];
+
+    // Rebuild the form with the correct structure for this step type
+    this.updateStepForm(step.type);
+
+    // Now patch the values into the rebuilt form
+    const configValue: any = {
+      ...step.config,
+      successActions: step.successActions || step.config?.successActions || [],
+      failureActions: step.failureActions || step.config?.failureActions || [],
+    };
+
     this.stepForm.patchValue({
       stepId: step.stepId,
       name: step.name,
       type: step.type,
-      config: step.config,
+      config: configValue,
     });
   }
 
@@ -158,7 +199,13 @@ export class WorkflowEditorComponent implements OnInit {
       stepId: this.steps[this.selectedStepIndex].stepId,
       type: formValue.type,
       name: formValue.name,
-      config: formValue.config,
+      config: {
+        ...formValue.config,
+        successActions: formValue.config.successActions || [],
+        failureActions: formValue.config.failureActions || [],
+      },
+      successActions: formValue.config.successActions || [],
+      failureActions: formValue.config.failureActions || [],
     };
 
     this.resetStepForm();
@@ -204,7 +251,13 @@ export class WorkflowEditorComponent implements OnInit {
             stepId: step.stepId,
             type: step.type,
             name: step.name,
-            config: step.config,
+            config: {
+              ...step.config,
+              successActions: step.successActions || step.config?.successActions || [],
+              failureActions: step.failureActions || step.config?.failureActions || [],
+            },
+            successActions: step.successActions || [],
+            failureActions: step.failureActions || [],
           })),
         },
       },
@@ -308,6 +361,194 @@ export class WorkflowEditorComponent implements OnInit {
     };
     return configs[stepType] || {};
   }
+
+  getSuccessActions(): StepAction[] {
+    const formValue = this.stepForm.getRawValue();
+
+    if (this.selectedStepIndex !== null) {
+      return this.steps[this.selectedStepIndex].successActions || [];
+    }
+
+    // When adding a new step (showAddStepForm is true)
+    return formValue.config?.successActions || [];
+  }
+
+  getFailureActions(): StepAction[] {
+    const formValue = this.stepForm.getRawValue();
+
+    if (this.selectedStepIndex !== null) {
+      return this.steps[this.selectedStepIndex].failureActions || [];
+    }
+
+    // When adding a new step (showAddStepForm is true)
+    return formValue.config?.failureActions || [];
+  }
+
+  addSuccessAction(): void {
+    if (this.selectedStepIndex !== null) {
+      // Editing existing step
+      if (!this.steps[this.selectedStepIndex].successActions) {
+        this.steps[this.selectedStepIndex].successActions = [];
+      }
+      const newAction: StepAction = {
+        actionId: `action-${Date.now()}`,
+        actionType: 'retry',
+        config: { maxAttempts: 3, backoffMs: 1000 },
+        description: 'New success action',
+      };
+      this.steps[this.selectedStepIndex].successActions!.push(newAction);
+      // Force component change detection
+      this.steps = [...this.steps];
+    } else if (this.showAddStepForm) {
+      // Creating new step - update form config directly
+      const config = this.stepForm.get('config') as any;
+      if (config) {
+        const currentValue = config.getRawValue();
+        const actions = currentValue?.successActions || [];
+        const newAction: StepAction = {
+          actionId: `action-${Date.now()}`,
+          actionType: 'retry',
+          config: { maxAttempts: 3, backoffMs: 1000 },
+          description: 'New success action',
+        };
+        actions.push(newAction);
+        config.patchValue({ successActions: [...actions] }, { emitEvent: false });
+      }
+    }
+  }
+
+  addFailureAction(): void {
+    if (this.selectedStepIndex !== null) {
+      // Editing existing step
+      if (!this.steps[this.selectedStepIndex].failureActions) {
+        this.steps[this.selectedStepIndex].failureActions = [];
+      }
+      const newAction: StepAction = {
+        actionId: `action-${Date.now()}`,
+        actionType: 'retry',
+        config: { maxAttempts: 3, backoffMs: 1000 },
+        description: 'New failure action',
+      };
+      this.steps[this.selectedStepIndex].failureActions!.push(newAction);
+      // Force component change detection
+      this.steps = [...this.steps];
+    } else if (this.showAddStepForm) {
+      // Creating new step - update form config directly
+      const config = this.stepForm.get('config') as any;
+      if (config) {
+        const currentValue = config.getRawValue();
+        const actions = currentValue?.failureActions || [];
+        const newAction: StepAction = {
+          actionId: `action-${Date.now()}`,
+          actionType: 'retry',
+          config: { maxAttempts: 3, backoffMs: 1000 },
+          description: 'New failure action',
+        };
+        actions.push(newAction);
+        config.patchValue({ failureActions: [...actions] }, { emitEvent: false });
+      }
+    }
+  }
+
+  deleteSuccessAction(index: number): void {
+    if (this.selectedStepIndex !== null) {
+      // Editing existing step
+      if (this.steps[this.selectedStepIndex].successActions) {
+        this.steps[this.selectedStepIndex].successActions!.splice(index, 1);
+        // Force change detection
+        this.steps = [...this.steps];
+      }
+    } else if (this.showAddStepForm) {
+      // Creating new step
+      const config = this.stepForm.get('config') as any;
+      if (config) {
+        const currentValue = config.getRawValue();
+        const actions = currentValue?.successActions || [];
+        actions.splice(index, 1);
+        config.patchValue({ successActions: [...actions] }, { emitEvent: false });
+      }
+    }
+  }
+
+  deleteFailureAction(index: number): void {
+    if (this.selectedStepIndex !== null) {
+      // Editing existing step
+      if (this.steps[this.selectedStepIndex].failureActions) {
+        this.steps[this.selectedStepIndex].failureActions!.splice(index, 1);
+        // Force change detection
+        this.steps = [...this.steps];
+      }
+    } else if (this.showAddStepForm) {
+      // Creating new step
+      const config = this.stepForm.get('config') as any;
+      if (config) {
+        const currentValue = config.getRawValue();
+        const actions = currentValue?.failureActions || [];
+        actions.splice(index, 1);
+        config.patchValue({ failureActions: [...actions] }, { emitEvent: false });
+      }
+    }
+  }
+
+  updateActionType(actionType: 'success' | 'failure', index: number, newType: string): void {
+    if (this.selectedStepIndex !== null) {
+      // Editing existing step
+      const actions = actionType === 'success'
+        ? this.steps[this.selectedStepIndex].successActions || []
+        : this.steps[this.selectedStepIndex].failureActions || [];
+
+      if (actions[index]) {
+        actions[index].actionType = newType as 'retry' | 'pagination' | 'continue' | 'stop' | 'webhook';
+        actions[index].config = this.getDefaultActionConfig(newType);
+      }
+      // Force change detection
+      this.steps = [...this.steps];
+    } else if (this.showAddStepForm) {
+      // Creating new step
+      const config = this.stepForm.get('config') as any;
+      if (config) {
+        const currentValue = config.getRawValue();
+        const actions = actionType === 'success'
+          ? currentValue?.successActions || []
+          : currentValue?.failureActions || [];
+
+        if (actions[index]) {
+          actions[index].actionType = newType as 'retry' | 'pagination' | 'continue' | 'stop' | 'webhook';
+          actions[index].config = this.getDefaultActionConfig(newType);
+        }
+
+        const updateData = actionType === 'success'
+          ? { successActions: [...actions] }
+          : { failureActions: [...actions] };
+        config.patchValue(updateData, { emitEvent: false });
+      }
+    }
+  }
+
+  getDefaultActionConfig(actionType: string): any {
+    switch (actionType) {
+      case 'retry':
+        return { maxAttempts: 3, backoffMs: 1000 };
+      case 'pagination':
+        return { pageSize: 10, pageParamName: 'page' };
+      case 'webhook':
+        return { url: '', method: 'POST' };
+      default:
+        return {};
+    }
+  }
+
+  getActionTypeLabel(actionType: string): string {
+    const labels: Record<string, string> = {
+      retry: 'Retry',
+      pagination: 'Pagination',
+      continue: 'Continue',
+      stop: 'Stop',
+      webhook: 'Webhook',
+    };
+    return labels[actionType] || 'Unknown';
+  }
+
   goBack(): void {
     this.router.navigate(['/workflows']);
   }

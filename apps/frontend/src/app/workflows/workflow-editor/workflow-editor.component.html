@@ -221,6 +221,194 @@
                 />
               </div>
             </ng-container>
+
+            <!-- Success Actions Section -->
+            <div class="actions-section" *ngIf="selectedStepIndex !== null || showAddStepForm">
+              <div class="section-header">
+                <h4>On Success Actions</h4>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-success"
+                  (click)="addSuccessAction()"
+                >
+                  + Add Action
+                </button>
+              </div>
+
+              <div class="actions-list">
+                <div class="action-item" *ngFor="let action of getSuccessActions(); let i = index">
+                  <div class="action-header">
+                    <select
+                      class="action-type-select"
+                      [value]="action.actionType"
+                      (change)="updateActionType('success', i, $any($event.target).value)"
+                    >
+                      <option *ngFor="let type of actionTypes" [value]="type">
+                        {{ getActionTypeLabel(type) }}
+                      </option>
+                    </select>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-danger"
+                      (click)="deleteSuccessAction(i)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+
+                  <div class="action-config">
+                    <div class="form-group" *ngIf="action.actionType === 'retry'">
+                      <label>Max Attempts</label>
+                      <input
+                        type="number"
+                        class="form-control"
+                        [ngModel]="action.config.maxAttempts"
+                        (ngModelChange)="action.config.maxAttempts = $event"
+                        placeholder="3"
+                      />
+                      <label>Backoff (ms)</label>
+                      <input
+                        type="number"
+                        class="form-control"
+                        [ngModel]="action.config.backoffMs"
+                        (ngModelChange)="action.config.backoffMs = $event"
+                        placeholder="1000"
+                      />
+                    </div>
+
+                    <div class="form-group" *ngIf="action.actionType === 'pagination'">
+                      <label>Page Size</label>
+                      <input
+                        type="number"
+                        class="form-control"
+                        [ngModel]="action.config.pageSize"
+                        (ngModelChange)="action.config.pageSize = $event"
+                        placeholder="10"
+                      />
+                      <label>Page Parameter Name</label>
+                      <input
+                        type="text"
+                        class="form-control"
+                        [ngModel]="action.config.pageParamName"
+                        (ngModelChange)="action.config.pageParamName = $event"
+                        placeholder="page"
+                      />
+                    </div>
+
+                    <div class="form-group" *ngIf="action.actionType === 'webhook'">
+                      <label>Webhook URL</label>
+                      <input
+                        type="text"
+                        class="form-control"
+                        [ngModel]="action.config.url"
+                        (ngModelChange)="action.config.url = $event"
+                        placeholder="https://..."
+                      />
+                      <label>Method</label>
+                      <select class="form-control" [ngModel]="action.config.method" (ngModelChange)="action.config.method = $event">
+                        <option>POST</option>
+                        <option>PUT</option>
+                        <option>GET</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Failure Actions Section -->
+            <div class="actions-section" *ngIf="selectedStepIndex !== null || showAddStepForm">
+              <div class="section-header">
+                <h4>On Failure Actions</h4>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  (click)="addFailureAction()"
+                >
+                  + Add Action
+                </button>
+              </div>
+
+              <div class="actions-list">
+                <div class="action-item" *ngFor="let action of getFailureActions(); let i = index">
+                  <div class="action-header">
+                    <select
+                      class="action-type-select"
+                      [value]="action.actionType"
+                      (change)="updateActionType('failure', i, $any($event.target).value)"
+                    >
+                      <option *ngFor="let type of actionTypes" [value]="type">
+                        {{ getActionTypeLabel(type) }}
+                      </option>
+                    </select>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-danger"
+                      (click)="deleteFailureAction(i)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+
+                  <div class="action-config">
+                    <div class="form-group" *ngIf="action.actionType === 'retry'">
+                      <label>Max Attempts</label>
+                      <input
+                        type="number"
+                        class="form-control"
+                        [ngModel]="action.config.maxAttempts"
+                        (ngModelChange)="action.config.maxAttempts = $event"
+                        placeholder="3"
+                      />
+                      <label>Backoff (ms)</label>
+                      <input
+                        type="number"
+                        class="form-control"
+                        [ngModel]="action.config.backoffMs"
+                        (ngModelChange)="action.config.backoffMs = $event"
+                        placeholder="1000"
+                      />
+                    </div>
+
+                    <div class="form-group" *ngIf="action.actionType === 'pagination'">
+                      <label>Page Size</label>
+                      <input
+                        type="number"
+                        class="form-control"
+                        [ngModel]="action.config.pageSize"
+                        (ngModelChange)="action.config.pageSize = $event"
+                        placeholder="10"
+                      />
+                      <label>Page Parameter Name</label>
+                      <input
+                        type="text"
+                        class="form-control"
+                        [ngModel]="action.config.pageParamName"
+                        (ngModelChange)="action.config.pageParamName = $event"
+                        placeholder="page"
+                      />
+                    </div>
+
+                    <div class="form-group" *ngIf="action.actionType === 'webhook'">
+                      <label>Webhook URL</label>
+                      <input
+                        type="text"
+                        class="form-control"
+                        [ngModel]="action.config.url"
+                        (ngModelChange)="action.config.url = $event"
+                        placeholder="https://..."
+                      />
+                      <label>Method</label>
+                      <select class="form-control" [ngModel]="action.config.method" (ngModelChange)="action.config.method = $event">
+                        <option>POST</option>
+                        <option>PUT</option>
+                        <option>GET</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Form Actions -->
