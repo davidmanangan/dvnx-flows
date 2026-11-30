@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, Logger, UnauthorizedException } from '@nestjs/common';
+import { requiredSecret } from './required-secret';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as CryptoJS from 'crypto-js';
@@ -131,13 +132,13 @@ export class AuthService {
     try {
       const encryptedAccessToken = CryptoJS.AES.encrypt(
         accessToken,
-        process.env.ENCRYPTION_KEY || 'default-key',
+        requiredSecret('ENCRYPTION_KEY'),
       ).toString();
 
       const encryptedRefreshToken = refreshToken
         ? CryptoJS.AES.encrypt(
             refreshToken,
-            process.env.ENCRYPTION_KEY || 'default-key',
+            requiredSecret('ENCRYPTION_KEY'),
           ).toString()
         : null;
 
@@ -186,7 +187,7 @@ export class AuthService {
     try {
       const decrypted = CryptoJS.AES.decrypt(
         encryptedToken,
-        process.env.ENCRYPTION_KEY || 'default-key',
+        requiredSecret('ENCRYPTION_KEY'),
       );
       return decrypted.toString(CryptoJS.enc.Utf8);
     } catch (error) {
